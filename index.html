@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JARVIS</title>
+<meta name="claude:search" content="JARVIS is a mobile-first personal AI assistant interface inspired by Iron Man. It has a glowing circular visualizer, a chat window, conversation history, a memory list, settings and a system status page. It runs in demo mode with no AI connected.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02050c">
+<style>
+:root{color-scheme:dark;--bg:#02050c;--navy:#07122b;--panel:rgba(10,26,60,.55);--line:rgba(60,150,255,.24);--blue:#1e90ff;--cyan:#22e4ff;--text:#d8ecff;--dim:#7c98bd;--ok:#2be3a0;--warn:#ffb84d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:radial-gradient(120% 60% at 50% 0%,var(--navy),var(--bg) 70%);color:var(--text);font:15px/1.45 "Rajdhani","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:600 20px "Orbitron","Rajdhani",sans-serif;letter-spacing:.32em;color:var(--cyan);text-shadow:0 0 12px rgba(34,228,255,.6)}
+#chip{font-size:12px;color:var(--warn);border:1px solid rgba(255,184,77,.4);border-radius:99px;padding:2px 10px}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;padding:14px 16px}
+.view.on{display:flex}
+#v-core{padding:0;overflow:hidden}
+h2{margin:0 0 4px;font:600 18px "Rajdhani",sans-serif;color:var(--text)}
+p.sub{margin:0 0 14px;color:var(--dim);font-size:13px}
+/* orb */
+.orbwrap{flex:none;display:flex;flex-direction:column;align-items:center;padding:10px 0 4px}
+.orb{position:relative;width:128px;height:128px}
+.orb i{position:absolute;border-radius:50%}
+.r1{inset:0;border:2px solid transparent;border-top-color:var(--cyan);border-bottom-color:var(--blue);animation:spin 7s linear infinite;box-shadow:0 0 18px rgba(30,144,255,.35)}
+.r2{inset:13px;border:1px dashed rgba(34,228,255,.55);animation:spin 11s linear infinite reverse}
+.r3{inset:26px;border:2px solid transparent;border-left-color:var(--cyan);border-right-color:var(--blue);animation:spin 4s linear infinite}
+.core{inset:44px;background:radial-gradient(circle,#fff 0,var(--cyan) 28%,var(--blue) 62%,transparent 72%);box-shadow:0 0 34px 8px rgba(34,228,255,.45);animation:pulse 3.4s ease-in-out infinite}
+.orb.busy .r1{animation-duration:1.4s}.orb.busy .r3{animation-duration:.9s}.orb.busy .core{animation-duration:.8s}
+#state{margin-top:6px;font-size:13px;color:var(--dim);letter-spacing:.08em}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{transform:scale(1.14);opacity:.85}}
+/* chat */
+#msgs{flex:1;min-height:0;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:9px 13px;border-radius:14px;border:1px solid var(--line);background:var(--panel);word-wrap:break-word;white-space:pre-wrap}
+.m.u{align-self:flex-end;background:rgba(30,144,255,.22);border-color:rgba(30,144,255,.5)}
+.m.j{align-self:flex-start;border-left:3px solid var(--cyan)}
+.m small{display:block;margin-top:4px;color:var(--dim);font-size:11px}
+.composer{flex:none;display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:rgba(2,5,12,.85)}
+.composer input{flex:1;min-width:0;background:rgba(10,26,60,.7);border:1px solid var(--line);color:var(--text);border-radius:22px;padding:11px 16px;font:inherit;font-size:16px}
+input:focus,button:focus-visible,textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
+.ib{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(10,26,60,.8);color:var(--cyan);font-size:18px;cursor:pointer}
+.ib.go{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* lists/cards */
+.card{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn{background:rgba(30,144,255,.2);border:1px solid var(--blue);color:var(--text);border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}
+.btn.danger{border-color:#ff5d73;background:rgba(255,93,115,.14)}
+.btn.sm{min-height:36px;padding:6px 12px}
+.card.click{cursor:pointer}.card.click.cur{border-color:var(--cyan)}
+.empty{color:var(--dim);text-align:center;padding:30px 10px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.warn{background:var(--warn)}
+label{display:block;font-size:13px;color:var(--dim);margin:12px 0 4px}
+.fld{width:100%;background:rgba(10,26,60,.7);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;font-size:16px}
+.off{opacity:.5}
+/* nav */
+nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:rgba(2,5,12,.92)}
+nav button{background:none;border:0;color:var(--dim);padding:8px 0 7px;font:inherit;font-size:12px;cursor:pointer;min-height:52px}
+nav button span{display:block;font-size:18px;line-height:1.1}
+nav button.on{color:var(--cyan);text-shadow:0 0 10px rgba(34,228,255,.7)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);border:1px solid var(--cyan);padding:9px 16px;border-radius:10px;font-size:14px;max-width:90%;display:none;z-index:5}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>JARVIS</h1><span id="chip">Demo mode</span></header>
+  <main>
+    <section class="view on" id="v-core">
+      <div class="orbwrap"><div class="orb" id="orb"><i class="r1"></i><i class="r2"></i><i class="r3"></i><i class="core"></i></div><div id="state">Standing by</div></div>
+      <div id="msgs" aria-live="polite"></div>
+      <div class="composer">
+        <button class="ib" id="mic" aria-label="Voice input">🎙</button>
+        <input id="inp" placeholder="Message JARVIS" autocomplete="off" enterkeyhint="send">
+        <button class="ib go" id="send" aria-label="Send">➤</button>
+      </div>
+    </section>
+    <section class="view" id="v-log"></section>
+    <section class="view" id="v-mem"></section>
+    <section class="view" id="v-sys"></section>
+    <section class="view" id="v-set"></section>
+  </main>
+  <nav id="nav">
+    <button data-v="core" class="on"><span>◉</span>Core</button>
+    <button data-v="log"><span>☰</span>History</button>
+    <button data-v="mem"><span>◈</span>Memory</button>
+    <button data-v="sys"><span>▤</span>Status</button>
+    <button data-v="set"><span>⚙</span>Settings</button>
+  </nav>
+</div>
+<div id="toast"></div>
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={convs:store.get('j.convs',[]),cur:store.get('j.cur',null),mem:store.get('j.mem',[]),cfg:Object.assign({name:'Sir',groqKey:'',model:'',fishKey:'',fishModel:'s2.1-pro-free',voiceId:'',speak:false},store.get('j.cfg',{}))};
+const save=()=>{store.set('j.convs',S.convs);store.set('j.cur',S.cur);store.set('j.mem',S.mem);store.set('j.cfg',S.cfg)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const hm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+let toastT;function toast(x){const t=$('#toast');t.textContent=x;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600)}
+
+/* ---- AI provider layer: the only place the UI talks to an AI. Swap or extend here. ---- */
+const DEMO=["Demo mode: no AI model is connected yet, so I can’t reason about that. Your message is saved in History.","I hear you, but my reasoning core is offline. Add a Groq key in Settings and I’ll be considerably more useful.","Noted. For the record, I’m a very well-dressed interface at the moment, with no intelligence behind it yet."];
+let di=0;
+const Api={
+  async speak(text){
+    let r;
+    try{r=await fetch('https://api.fish.audio/v1/tts',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.cfg.fishKey.trim(),'model':S.cfg.fishModel.trim()||'s2.1-pro-free'},body:JSON.stringify(Object.assign({text:text.slice(0,1500),format:'mp3'},S.cfg.voiceId.trim()?{reference_id:S.cfg.voiceId.trim()}:{}))})}
+    catch(e){throw new Error('Fish Audio could not be reached. The browser may be blocking the request, or you may be offline')}
+    if(r.status===401||r.status===403)throw new Error('Fish Audio rejected the key');
+    if(r.status===402)throw new Error('your Fish Audio account has no credit');
+    if(r.status===429)throw new Error('Fish Audio rate limit reached');
+    if(!r.ok)throw new Error('Fish Audio returned '+r.status);
+    return URL.createObjectURL(await r.blob());
+  },
+  async groq(messages){
+    const facts=S.mem.slice(0,50).map(m=>'- '+m.text.slice(0,200));
+    const sys='You are JARVIS, a sophisticated personal assistant. Be intelligent, respectful, calm, professional, slightly witty and conversational. Be concise and address the user as '+S.cfg.name+'. You are text-only right now. Never claim abilities you do not have (no web browsing, no device control, no memory beyond the facts listed below).'+(facts.length?'\n\nFacts the user asked you to remember:\n'+facts.join('\n'):'');
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+S.cfg.groqKey.trim()},body:JSON.stringify({model:S.cfg.model.trim()||'llama-3.3-70b-versatile',messages:[{role:'system',content:sys}].concat(messages.slice(-20).map(m=>({role:m.role==='u'?'user':'assistant',content:m.text.slice(0,4000)}))),temperature:0.7,max_tokens:600})});
+    if(r.status===401)throw new Error('Groq rejected the API key');
+    if(r.status===429)throw new Error('Groq rate limit reached, try again shortly');
+    if(!r.ok)throw new Error('Groq returned '+r.status);
+    const d=await r.json();const t=d.choices&&d.choices[0]&&d.choices[0].message.content;
+    if(!t)throw new Error('Groq returned an empty reply');
+    return {text:t.trim()};
+  },
+  async chat(messages){
+    if(S.cfg.groqKey.trim()) return this.groq(messages);
+    return {text:DEMO[di++%DEMO.length],demo:true};
+    
+    
+    
+  },
+  
+};
+
+/* ---- conversations ---- */
+const conv=()=>S.convs.find(c=>c.id===S.cur);
+function greet(){const h=new Date().getHours();return (h<5?'Good evening':h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', '+S.cfg.name+'. JARVIS online.'+(S.cfg.groqKey?' How may I help?':' I’m in demo mode for now, so no AI is connected yet.')}
+function newConv(){const c={id:uid(),title:'New conversation',t:Date.now(),msgs:[{role:'j',text:greet(),t:Date.now()}]};S.convs.unshift(c);S.cur=c.id;save();renderChat()}
+function renderChat(){const box=$('#msgs');box.textContent='';const c=conv();if(!c)return;c.msgs.forEach(m=>{const d=el('div','m '+m.role,m.text);d.appendChild(el('small','',hm(m.t)));box.appendChild(d)});box.scrollTop=box.scrollHeight}
+function setBusy(b){$('#orb').classList.toggle('busy',b);$('#state').textContent=b?'Processing…':'Standing by'}
+let au=null;
+async function say(t){
+  if(!S.cfg.speak||!S.cfg.fishKey.trim())return;
+  await new Promise(r=>setTimeout(r,50));
+  try{
+    $('#state').textContent='Preparing voice…';
+    const u=await Api.speak(t);
+    if(au){au.pause();URL.revokeObjectURL(au.src)}
+    au=new Audio(u);au.onended=()=>{$('#orb').classList.remove('busy');$('#state').textContent='Standing by'};
+    $('#orb').classList.add('busy');$('#state').textContent='Speaking…';
+    await au.play();
+  }catch(e){$('#orb').classList.remove('busy');$('#state').textContent='Standing by';toast('Voice: '+e.message)}
+}
+async function send(){
+  const inp=$('#inp'),text=inp.value.trim();if(!text)return;
+  if(!conv())newConv();const c=conv();inp.value='';
+  c.msgs.push({role:'u',text,t:Date.now()});if(c.title==='New conversation')c.title=text.slice(0,34);
+  save();renderChat();setBusy(true);
+  try{await new Promise(r=>setTimeout(r,600));const r=await Api.chat(c.msgs);c.msgs.push({role:'j',text:r.text,t:Date.now()});if(!r.demo)say(r.text)}
+  catch(e){c.msgs.push({role:'j',text:'I couldn’t get a reply: '+e.message+'. Check your key or address in Settings, and your connection.',t:Date.now()})}
+  c.t=Date.now();save();setBusy(false);renderChat();
+}
+$('#send').onclick=send;$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+$('#mic').onclick=()=>{
+  if(!SR){toast('This browser doesn’t support voice input. Try Chrome on Android.');return}
+  if(rec){rec.stop();return}
+  const inp=$('#inp');let heard='';
+  rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=false;
+  rec.onstart=()=>{$('#mic').style.background='var(--blue)';$('#state').textContent='Listening…'};
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;inp.value=t;heard=t};
+  rec.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Microphone blocked. Allow it in your browser’s site settings.':e.error==='no-speech'?'I didn’t hear anything.':'Voice input error: '+e.error);
+  rec.onend=()=>{$('#mic').style.background='';$('#state').textContent='Standing by';rec=null;if(heard.trim())send()};
+  try{rec.start()}catch(e){rec=null;toast('Couldn’t start the microphone.')}
+};
+
+/* ---- views ---- */
+function head(v,t,s){v.textContent='';v.appendChild(el('h2','',t));v.appendChild(el('p','sub',s))}
+function renderLog(){
+  const v=$('#v-log');head(v,'History',S.convs.length+' saved on this device');
+  const b=el('button','btn','New conversation');b.style.marginBottom='12px';b.onclick=()=>{newConv();go('core')};v.appendChild(b);
+  if(!S.convs.length)v.appendChild(el('div','empty','No conversations yet. Start one from Core.'));
+  S.convs.forEach(c=>{const d=el('div','card click'+(c.id===S.cur?' cur':''));const r=el('div','row');const l=el('div');l.appendChild(el('div','',c.title));l.appendChild(el('div','sub',new Date(c.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+', '+c.msgs.length+' messages'));
+    l.lastChild.style.cssText='color:var(--dim);font-size:12px';
+    const x=el('button','btn sm danger','Delete');x.onclick=e=>{e.stopPropagation();S.convs=S.convs.filter(k=>k.id!==c.id);if(S.cur===c.id)S.cur=S.convs[0]?S.convs[0].id:null;save();renderLog();renderChat()};
+    r.append(l,x);d.appendChild(r);d.onclick=()=>{S.cur=c.id;save();renderChat();go('core')};v.appendChild(d)});
+}
+function renderMem(){
+  const v=$('#v-mem');head(v,'Memory','Facts you want JARVIS to remember. Stored only on this device. They are sent to the AI only once you connect one (a Groq key or a backend).');
+  const r=el('div','row');const i=el('input','fld');i.placeholder='e.g. I prefer metric units';i.maxLength=200;
+  const a=el('button','btn','Add');const add=()=>{const t=i.value.trim();if(!t)return;S.mem.unshift({id:uid(),text:t});save();renderMem()};a.onclick=add;i.onkeydown=e=>{if(e.key==='Enter')add()};
+  r.append(i,a);r.style.marginBottom='12px';v.appendChild(r);
+  if(!S.mem.length)v.appendChild(el('div','empty','Nothing stored. Add a fact above.'));
+  S.mem.forEach(m=>{const d=el('div','card row');d.appendChild(el('div','',m.text));const x=el('button','btn sm danger','Remove');x.onclick=()=>{S.mem=S.mem.filter(k=>k.id!==m.id);save();renderMem()};d.appendChild(x);v.appendChild(d)});
+}
+let health=null,healthErr='';
+function srow(v,name,state,note){const d=el('div','card row');const l=el('div','row');l.style.justifyContent='flex-start';l.append(el('span','dot '+state),el('div','',name));d.append(l,el('div','',note));d.lastChild.style.cssText='color:var(--dim);font-size:13px;text-align:right';v.appendChild(d)}
+function renderSys(){
+  const v=$('#v-sys');head(v,'System status','What works right now, and what doesn’t.');
+  
+  srow(v,'Interface','ok','Running');
+  srow(v,'Local storage',(()=>{try{localStorage.setItem('j.t','1');localStorage.removeItem('j.t');return 'ok'}catch(e){return 'warn'}})(),'Chats and memory');
+  
+  srow(v,'Groq AI',(S.cfg.groqKey||(health&&health.groq))?'ok':'warn',S.cfg.groqKey?'Key on this device':health?(health.groq?'Key set on server':'Not configured'):'Not configured');
+  srow(v,'Fish Audio voice',S.cfg.fishKey&&S.cfg.speak?'ok':'warn',!S.cfg.fishKey?'No key':S.cfg.speak?'On, not yet tested':'Key saved, voice off');
+  srow(v,'Voice input',SR?'ok':'warn',SR?'Browser speech':'Not supported');
+  const b=el('button','btn','Test voice');b.onclick=async()=>{if(!S.cfg.fishKey.trim()){toast('Add a Fish Audio key in Settings first.');return}try{toast('Requesting voice…');const u=await Api.speak('JARVIS voice online.');await new Audio(u).play()}catch(e){toast('Voice: '+e.message)}};v.appendChild(b);
+}
+function renderSet(){
+  const v=$('#v-set');head(v,'Settings','Saved on this device.');
+  v.appendChild(el('label','','What should JARVIS call you?'));const n=el('input','fld');n.value=S.cfg.name;n.maxLength=30;v.appendChild(n);
+  v.appendChild(el('label','','Groq API key (stays on this device)'));const k=el('input','fld');k.type='password';k.value=S.cfg.groqKey;k.placeholder='gsk_…';k.autocomplete='off';k.spellcheck=false;v.appendChild(k);
+  v.appendChild(el('label','','Model (optional)'));const m=el('input','fld');m.value=S.cfg.model;m.placeholder='llama-3.3-70b-versatile';m.autocomplete='off';v.appendChild(m);
+  const w=el('div','','The key is saved only in this browser and sent only to Groq. Anyone who can open this app on your device can read it, so don’t use it on a shared device.');w.style.cssText='color:var(--dim);font-size:12px;margin-top:6px';v.appendChild(w);
+  v.appendChild(el('label','','Fish Audio API key (stays on this device)'));const fk=el('input','fld');fk.type='password';fk.value=S.cfg.fishKey;fk.placeholder='Fish Audio key';fk.autocomplete='off';fk.spellcheck=false;v.appendChild(fk);
+  v.appendChild(el('label','','Voice model'));const fm=el('input','fld');fm.value=S.cfg.fishModel;fm.placeholder='s2.1-pro-free';fm.autocomplete='off';v.appendChild(fm);
+  v.appendChild(el('label','','Voice ID (optional)'));const fv=el('input','fld');fv.value=S.cfg.voiceId;fv.placeholder='Model ID of a voice from fish.audio';fv.autocomplete='off';v.appendChild(fv);
+  const sp=el('label','row');sp.style.cssText='margin-top:14px;color:var(--text);font-size:15px';sp.appendChild(el('span','','Speak JARVIS’s replies'));const cb=el('input');cb.type='checkbox';cb.checked=S.cfg.speak;cb.style.cssText='width:24px;height:24px';sp.appendChild(cb);v.appendChild(sp);
+  const fw=el('div','','The key is saved only in this browser and sent only to Fish Audio, which may charge your account. Use a low credit limit and don’t use it on a shared device. Fish Audio advises against long-lived keys in browsers, so voice may be blocked.');fw.style.cssText='color:var(--dim);font-size:12px;margin-top:6px';v.appendChild(fw);
+  const s=el('button','btn','Save settings');s.style.marginTop='14px';s.onclick=()=>{S.cfg.name=n.value.trim()||'Sir';S.cfg.groqKey=k.value.trim();S.cfg.model=m.value.trim();S.cfg.fishKey=fk.value.trim();S.cfg.fishModel=fm.value.trim();S.cfg.voiceId=fv.value.trim();S.cfg.speak=cb.checked;health=null;save();updateChip();toast('Settings saved')};v.appendChild(s);
+  
+  const c=el('button','btn danger','Erase all local data');c.style.marginTop='10px';let armed=false;c.onclick=()=>{if(!armed){armed=true;c.textContent='Tap again to confirm';setTimeout(()=>{armed=false;c.textContent='Erase all local data'},3000);return}S.convs=[];S.cur=null;S.mem=[];save();renderAll();toast('Local data erased')};v.appendChild(c);
+}
+function updateChip(){const c=$('#chip');c.textContent=S.cfg.groqKey?'Groq direct':'Demo mode'}
+function renderAll(){renderChat();renderLog();renderMem();renderSys();renderSet();updateChip()}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));({log:renderLog,mem:renderMem,sys:renderSys,set:renderSet})[v]&&({log:renderLog,mem:renderMem,sys:renderSys,set:renderSet})[v]()}
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
+if(!conv())newConv();renderAll();
+})();
+</script>
+</body>
+</html>
